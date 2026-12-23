@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Neuro, la bande-annonce</title>
+<meta name="claude:search" content="Une bande-annonce animée de 56 secondes sur la neurologie, façon film de cinéma, avec son. On suit un message nerveux du cortex à la main, puis un AVC le coupe. Lecture, pause, plein écran, retour à chaque scène, explications et question de localisation. Fond rouge très sombre, influx cyan.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Antonio:wght@600;700&family=Figtree:wght@400;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#16070b;--deep:#0b0305;--flesh:#ff7d70;--ink:#ffeae5;--soft:#d9aca5;--go:#7df0ff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,#cap,#ttl{font-family:Antonio,Impact,"Arial Narrow",sans-serif;font-weight:700;line-height:1.08;text-wrap:balance;margin:0}
+#stage{position:relative;background:var(--deep);height:min(56.25vw,82vh);min-height:min(125vw,470px);overflow:hidden}
+#stage.full{position:fixed;inset:0;height:auto;z-index:9}
+#stage:fullscreen{height:100%;width:100%}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#cap{position:absolute;left:5%;right:5%;bottom:78px;text-align:center;font-size:clamp(26px,4.2vw,52px);pointer-events:none}
+#ttl{position:absolute;inset:0 0 70px;display:grid;place-content:center;text-align:center;pointer-events:none}
+#ttl h1{font-size:clamp(96px,23vw,300px);line-height:1}
+#ttl p{font:600 clamp(18px,2.2vw,26px)/1.3 Figtree,sans-serif;margin:8px 16px 0}
+#bar{position:absolute;inset:auto 0 0;display:flex;gap:8px;align-items:center;padding:10px max(16px,2vw)}
+button{font:600 16px/1.2 Figtree,sans-serif;color:var(--ink);background:#3b151c;border:0;border-radius:6px;min-height:44px;padding:0 16px;cursor:pointer}
+button:hover{background:#54202a}
+:focus-visible{outline:3px solid var(--go);outline-offset:2px}
+#play{background:var(--go);color:#0b0305;min-width:92px}
+#seek{flex:1;height:44px;margin:0;accent-color:var(--go)}
+main{max-width:1080px;margin:auto;padding:clamp(36px,5vw,64px) max(16px,4vw)}
+h2{font-size:clamp(32px,4.6vw,48px);margin-bottom:20px}
+.s{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 24px;padding:20px 0;border-top:1px solid #54202a;align-items:center}
+.s h3{font-size:25px}.s p{margin:6px 0 0;max-width:66ch;color:var(--soft)}
+#quiz{background:var(--flesh);color:#1d060a}
+#quiz p{max-width:62ch;margin:0 0 18px;font-size:18px}
+#quiz button{background:#1d060a;color:#ffeae5;margin:0 8px 8px 0;min-width:120px}
+#quiz button[aria-pressed=true]{background:#fff;color:#1d060a}
+#rep{margin:10px 0 0!important;min-height:5em;font-weight:600}
+small{display:block;font-size:14px;color:var(--soft);max-width:75ch}
+@media(max-width:560px){#bar{flex-wrap:wrap}#seek{flex:1 0 100%;order:-1;height:30px}#cap{bottom:112px}#ttl{bottom:100px}.s{grid-template-columns:minmax(0,1fr)}.s button{justify-self:start;margin-top:8px}}
+</style></head><body>
+<div id="stage"><canvas id="c" role="img" aria-label="Film animé : un message nerveux part du cortex gauche, croise au bulbe et rejoint la main droite, puis une lésion le coupe."></canvas>
+<div id="ttl"><h1>Neuro</h1><p>Chaque signe a une adresse.</p></div>
+<div id="cap" aria-live="polite"></div>
+<div id="bar"><button id="play">Lancer</button><input id="seek" type="range" min="0" max="56" step="0.05" value="55" aria-label="Position dans le film"><button id="snd" aria-pressed="true">Son activé</button><button id="fs">Plein écran</button></div></div>
+<main><h2>Ce que le film t'a montré</h2><div id="list"></div></main>
+<section id="quiz"><main><h2>À toi de trouver la lésion</h2>
+<p>Un patient ne peut soudain plus bouger la main droite, et le côté droit de son visage tombe. La lésion est dans le cerveau. De quel côté ?</p>
+<button id="qg" aria-pressed="false">À gauche</button><button id="qd" aria-pressed="false">À droite</button><p id="rep" aria-live="polite"></p></main></section>
+<main><small>Schémas simplifiés, sans échelle. 86 milliards de neurones : Azevedo et al., 2009. 1,9 million de neurones perdus par minute : estimation moyenne pour un AVC ischémique d'une grosse artère non traité, Saver, 2006. Le son se coupe si l'iPad est en mode silencieux.</small></main>
+<script>{
+const $=i=>document.getElementById(i),c=$('c'),g=c.getContext('2d'),stage=$('stage'),END=56,TAU=Math.PI*2;
+const still=matchMedia('(prefers-reduced-motion:reduce)');
+const S=[0,8,16,23,31,40,48,56],KEY=[6,13,20,29,37,46,54];
+const CAPS=[[.6,3.6,"Dans ta tête, environ 86 milliards de neurones."],[4.2,7.6,"Et toi, tu veux juste bouger un doigt."],
+[8.5,11,"Un message part."],[11.4,15.6,"Il saute de nœud en nœud, jusqu'à 120 mètres par seconde."],
+[16.4,19,"Puis le vide. Environ 20 nanomètres."],[19.4,22.6,"L'électricité devient chimie."],
+[23.5,27,"Au bas du bulbe, il change de côté."],[27.6,30.6,"Cerveau gauche. Main droite."],
+[31.6,34,"Et un jour, une artère se bouche."],[34.4,37,"1,9 million de neurones perdus. Chaque minute."],[37.4,39.7,"La main droite ne répond plus."],
+[40.5,43.6,"Le patient te montre un signe."],[44.2,47.6,"À toi de trouver la lésion."]];
+const cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),sm=(a,b,x)=>{x=cl((x-a)/(b-a));return x*x*(3-2*x)},mix=(a,b,k)=>a+(b-a)*k;
+let seed=7;const R=()=>(seed=(seed*16807)%2147483647)/2147483647;
+let W=0,H=0,t=55,playing=false,last=0,sound=true;
+// halo pré-dessiné
+const halo=(col)=>{const k=document.createElement('canvas');k.width=k.height=64;const x=k.getContext('2d'),q=x.createRadialGradient(32,32,0,32,32,32);q.addColorStop(0,'#fff');q.addColorStop(.18,col);q.addColorStop(1,'transparent');x.fillStyle=q;x.fillRect(0,0,64,64);return k};
+const HC=halo('rgba(125,240,255,.75)'),HR=halo('rgba(255,110,96,.6)');
+const glow=(x,y,r,a=1,h=HC)=>{if(a<=0)return;g.save();g.globalCompositeOperation='lighter';g.globalAlpha=cl(a);g.drawImage(h,x-r,y-r,2*r,2*r);g.restore()};
+const fit=(w,h,cx=0,cy=0,z=1)=>{const area=H-(W<560?170:130),s=Math.min(W/w,area/h)*z;g.setTransform(D,0,0,D,0,0);g.translate(W/2,area/2+14);g.scale(s,s);g.translate(-cx,-cy);return s};
+const disc=(x,y,r)=>{g.beginPath();g.arc(x,y,r,0,TAU);g.fill()};
+const line=(p,w,col)=>{g.lineCap=g.lineJoin='round';g.lineWidth=w;g.strokeStyle=col;g.stroke(p)};
+let D=1;
+// cerveau de profil
+const B=new Path2D('M-4.6 .6C-5.1-1.2-4.2-3.2-1.9-3.9C.6-4.6 3.4-3.7 4.5-1.7C5.2-.4 5 .9 4.1 1.4C3 1.9 2.2 1.6 1.3 1.9C.2 2.5-1.6 2.9-2.6 2.2C-3.1 1.8-3 1.3-3.3 1.2C-3.9 1.3-4.4 1.1-4.6 .6Z');
+const CB=new Path2D('M1.5 2.1C2.4 1.6 4 1.5 4.4 2.1C4.6 3 3.6 3.7 2.6 3.6C1.8 3.5 1.4 2.8 1.5 2.1Z'),ST=new Path2D('M.5 2C.5 2.8 1 3.2 1.1 4.6L1.9 4.6C1.9 3.6 1.7 2.8 1.6 1.8Z');
+const SU=['M-3.1 1.1C-1.8 .8-.2 .5 1.8-.7','M.3-4.1C.6-3-.5-2.2-.1-1.2C.1-.7-.3-.4-.3-.1','M-.9-4C-.6-3.1-1.6-2.4-1.2-1.4C-1-.8-1.4-.4-1.3 0','M1.4-3.9C1.6-3 .7-2.3 1-1.4C1.1-1 1-.8 1.1-.7','M-4.2-1.3C-3.4-1.9-3-1.2-2.1-1.8','M-3.5-2.7C-2.9-2.9-2.6-2.3-1.9-2.7','M-4.4-.1C-3.6-.5-3 .1-2 -.4','M2.1-2.9C2.9-3 2.8-2.1 3.8-2.3','M1.9-1.7C2.7-2 3-1.1 4.3-1.3','M2.3-.5C3-.8 3.3 0 4.6-.3','M-2.6 1.6C-1.4 1.8-.4 1.1 .8 1.1C1.5 1 1.9 .5 2.6 .6','M-1.6 2.3C-.4 2.2 .4 1.6 1.4 1.5','M3 1.3C3.2 .8 3.8 .9 4.2 .5'].map(s=>new Path2D(s));
+const FO=[0,1,2,3].map(i=>new Path2D(`M1.6 ${2.35+i*.28}C2.5 ${2.1+i*.28} 3.5 ${2.1+i*.28} ${4.35-i*.2} ${2.3+i*.28}`));
+g.setTransform(1,0,0,1,0,0);
+const P=[];while(P.length<850){const x=R()*10-5,y=R()*9-4.5,i=g.isPointInPath(B,x,y);if(i||g.isPointInPath(CB,x,y)||g.isPointInPath(ST,x,y))P.push([x,y,R()*TAU,6+R()*9,R(),R()])}
+function brain(T,form,dim=1){
+ g.save();g.globalAlpha=form*dim;
+ for(const [p,f] of [[ST,'#6b2029'],[CB,'#842a33'],[B,'#a2363d']]){g.fillStyle=f;g.fill(p)}
+ g.save();g.clip(B);g.fillStyle='#7f2831';g.beginPath();g.ellipse(.9,2.6,6,2.7,-.12,0,TAU);g.fill();g.restore();
+ for(const p of SU){line(p,.2,'#5c1a23')}
+ g.save();g.translate(-.06,-.09);for(const p of SU)line(p,.05,'#e8685f');g.restore();
+ for(const p of FO)line(p,.07,'#4c141c');
+ line(B,.07,'#ff9486');line(CB,.05,'#d85f59');g.restore();
+ for(const [x,y,a,r,v,o] of P){const k=sm(0,1,form*1.6-o*.6),A=a+T*.12*(1-k),px=mix(Math.cos(A)*r,x,k),py=mix(Math.sin(A)*r*.6,y,k),f=Math.pow(.5+.5*Math.sin(T*(1.2+v*2)+a*5),8);
+  g.fillStyle=f>.55?'#c9f8ff':'#ff9486';g.globalAlpha=dim*(.35+.65*f);disc(px,py,.028+.05*f);if(v>.93)glow(px,py,.55,f*dim)}
+ g.globalAlpha=1}
+// neurone
+const DE=[];
+const br=(x,y,a,l,w,n)=>{const X=x+Math.cos(a)*l,Y=y+Math.sin(a)*l;DE.push([x,y,X,Y,w]);if(n)for(const d of [-.42,.38])br(X,Y,a+d+(R()-.5)*.4,l*.74,w*.6,n-1)};
+for(const a of [1.7,2.5,3.2,3.9,4.7])br(Math.cos(a)*.9,Math.sin(a)*.9,a,1.5,.4,4);
+function axon(T){const l=T-8,hop=cl((l-1.6)/.62,0,10),n=Math.floor(hop),e=sm(.45,1,hop-n),x=l<1.6?mix(-3,1.1,sm(.2,1.6,l)):1.2+(n+e)*3.2;
+ fit(13,7.2,mix(-.6,x,sm(1.2,2.6,l)),0,mix(1.25,1,sm(0,2.5,l)));
+ for(const [a,b,X,Y,w] of DE){g.beginPath();g.moveTo(a,b);g.lineTo(X,Y);g.lineCap='round';g.lineWidth=w;g.strokeStyle='#b8434a';g.stroke()}
+ const yy=x=>Math.sin(x*.35)*.35*cl(x/4);
+ g.beginPath();for(let q=0;q<42;q+=.3)g.lineTo(q,yy(q));g.lineWidth=.34;g.strokeStyle='#ff7d70';g.stroke();
+ for(let i=0;i<12;i++){const a=1.55+i*3.2,b=a+2.5,pts=o=>{g.beginPath();for(let q=a;q<=b+.01;q+=.25)g.lineTo(q,yy(q)+o)};g.lineCap='round';
+  pts(0);g.lineWidth=1.25;g.strokeStyle='#8a2f38';g.stroke();pts(-.12);g.lineWidth=.95;g.strokeStyle='#e9a298';g.stroke();pts(-.36);g.lineWidth=.12;g.strokeStyle='#ffe3dc';g.stroke();
+  const N=1.2+i*3.2,h=1-Math.abs(x-N)/1.3;glow(N,yy(N),1.5,h)}
+ g.fillStyle='#a2363d';disc(0,0,1.3);g.fillStyle='#d8575a';disc(-.1,-.12,1.12);g.fillStyle='#6b2029';disc(-.1,-.05,.5);g.fillStyle='#ff9486';disc(-.18,-.13,.17);
+ glow(x,x>0?yy(x):0,1.5+.3*Math.sin(T*20),sm(.2,.6,l));
+ if(l<1.4)for(const [a,b,X,Y] of DE){const k=1-l/1.2;glow(mix(a,X,k),mix(b,Y,k),.35,.6*sm(0,.3,l)*(k>0))}}
+// synapse
+const VE=[...Array(17)].map((_,i)=>[(R()-.5)*4.6,-3.3+R()*1.7,R()]),NT=[...Array(90)].map(()=>[(R()-.5)*4.8,R(),R()*TAU,R()]);
+function syn(T){const l=T-16;fit(11,8.6,0,-.1,mix(1.15,1,sm(0,3,l)));
+ const pre=new Path2D('M-.9-7L-.9-4.4C-1.2-3.9-3.6-3.8-3.7-2C-3.8-.7-2.7-.6 0-.6C2.7-.6 3.8-.7 3.7-2C3.6-3.8 1.2-3.9 .9-4.4L.9-7Z'),post=new Path2D('M-20 7L-20 2.4C-8 2.3-5 1.1-3.4 1.1L3.4 1.1C5 1.1 8 2.3 20 2.4L20 7Z');
+ g.fillStyle='#8a2f38';g.fill(post);line(post,.14,'#ff9486');g.fillStyle='#c5484c';g.fill(pre);g.save();g.clip(pre);g.fillStyle='#a2363d';g.beginPath();g.ellipse(2.4,-2.4,2.6,4,0,0,TAU);g.fill();g.restore();line(pre,.14,'#ffb3a8');
+ const p=sm(.2,1.5,l);glow(0,mix(-6,-1.2,p),2.4,1-sm(1.4,3,l));
+ for(const [x,y,o] of VE){const k=sm(1.3+o*2,2.3+o*2,l),Y=mix(y,-.78,k);g.globalAlpha=1-sm(2.3+o*2,2.6+o*2,l);g.fillStyle='#ffd9d1';disc(x,Y,.33);g.fillStyle='#167b8a';for(let j=0;j<5;j++)disc(x+Math.cos(j*1.26)*.16,Y+Math.sin(j*1.26)*.16,.065)}
+ g.globalAlpha=1;for(const [x,o,a,v] of NT){const k=(l-2.2-o*2.4)/1.3;if(k<0)continue;const q=cl(k);g.fillStyle='#7df0ff';disc(x+Math.sin(a+q*5)*.22,mix(-.5,.92,q),.075)}
+ for(let i=0;i<9;i++){const x=-3+i*.75,on=sm(3+i%3*.4,4.2+i%3*.4,l);g.fillStyle=on>.5?'#7df0ff':'#ffb3a8';for(const d of [-.13,.13]){g.beginPath();g.ellipse(x+d,1.12,.09,.32,d*1.6,0,TAU);g.fill()}glow(x,1.7+on*.8,.9,on*.6)}}
+// corps vu de face
+const V=[[.62,-3.6],[.44,-3.1],[.2,-2.5],[.14,-2.05],[-.12,-1.72],[-.1,-.95],[-.9,-.65],[-1.5,-.3],[-2.2,1.5],[-2.72,3],[-2.9,3.75]],L=[0];for(let i=1;i<V.length;i++)L.push(L[i-1]+Math.hypot(V[i][0]-V[i-1][0],V[i][1]-V[i-1][1]));const LT=L.at(-1);
+const at=d=>{d=cl(d,0,LT);let i=1;while(L[i]<d&&i<V.length-1)i++;const k=(d-L[i-1])/(L[i]-L[i-1]);return[mix(V[i-1][0],V[i][0],k),mix(V[i-1][1],V[i][1],k)]};
+const way=(a,b,w,col)=>{if(b<=a)return;g.beginPath();g.moveTo(...at(a));V.forEach((p,i)=>{if(L[i]>a&&L[i]<b)g.lineTo(...p)});g.lineTo(...at(b));g.lineWidth=w;g.lineCap=g.lineJoin='round';g.strokeStyle=col;g.stroke()};
+const TO=new Path2D('M-.48-2L-.52-1.25C-.8-1-1.5-1-1.85-.6C-1.7.5-1.4 1.6-1.4 6.5L1.4 6.5C1.4 1.6 1.7.5 1.85-.6C1.5-1 .8-1 .52-1.25L.48-2Z');
+function arm(s,col){g.strokeStyle=col;g.lineCap=g.lineJoin='round';const q=(w,...p)=>{g.beginPath();p.forEach(([x,y])=>g.lineTo(x*s,y));g.lineWidth=w;g.stroke()};q(.78,[1.48,-.28],[2.18,1.5]);q(.58,[2.18,1.5],[2.7,2.95]);q(.5,[2.72,3],[2.82,3.3]);for(const [a,b] of [[2.6,3.85],[2.76,3.98],[2.92,3.95],[3.07,3.8]])q(.13,[2.8,3.3],[a,b]);q(.14,[2.62,3.05],[2.36,3.45])}
+function body(dead=0){const col='#4a1820';g.fillStyle=col;g.fill(TO);arm(1,col);arm(-1,dead>.5?'#2b1015':col);
+ g.beginPath();g.moveTo(-1.18,-3.2);g.bezierCurveTo(-1.25,-5,1.25,-5,1.18,-3.2);g.bezierCurveTo(1.15,-2.2,.6,-1.5,0,-1.5);g.bezierCurveTo(-.6,-1.5,-1.15,-2.2,-1.18,-3.2);g.fillStyle='#5d1f28';g.fill();
+ for(const s of [-1,1]){g.beginPath();g.moveTo(.04*s,-4.15);g.bezierCurveTo(.6*s,-4.35,1.08*s,-3.8,1.02*s,-3.2);g.bezierCurveTo(.98*s,-2.75,.5*s,-2.65,.04*s,-2.85);g.closePath();g.fillStyle=s>0?'#b8434a':'#a2363d';g.fill();g.lineWidth=.035;g.strokeStyle='#ff9486';g.stroke();
+  for(const [a,b,e,f] of [[.25,-4.1,.4,-3.7],[.6,-4.05,.58,-3.7],[.9,-3.7,.68,-3.45],[1,-3.2,.72,-3.15],[.15,-3.55,.4,-3.4]]){g.beginPath();g.moveTo(a*s,b);g.quadraticCurveTo((a+e)/2*s+.08,(b+f)/2,e*s,f);g.lineWidth=.05;g.strokeStyle='#6b2029';g.stroke()}}
+ g.beginPath();g.moveTo(-.3,-2.85);g.lineTo(-.24,-2);g.lineTo(-.15,-1.7);g.lineTo(-.15,5);g.lineTo(.15,5);g.lineTo(.15,-1.7);g.lineTo(.24,-2);g.lineTo(.3,-2.85);g.closePath();g.fillStyle='#d8575a';g.fill();
+ g.beginPath();g.ellipse(0,-2.42,.36,.2,0,0,TAU);g.fill()}
+const word=(s,x,y,px,sc,al='center',col='#ffeae5')=>{g.fillStyle=col;g.font=`600 ${Math.max(px,Math.min(.36*sc,W*.04))/sc}px Figtree,sans-serif`;g.textAlign=al;g.textBaseline='middle';g.fillText(s,x,y)};
+function voie(T){const l=T-23,o=sm(3.2,5.2,l),s=fit(8.6,8.8,0,mix(-2.75,-.2,o),mix(2.3,1,o));body();
+ const d=l<3.4?mix(0,L[5],sm(.3,3.3,l)):mix(L[5],LT,sm(3.6,5.4,l));way(0,LT,.07,'#8f4a4c');way(0,d,.1,'#7df0ff');glow(...at(d),mix(.5,.85,o));
+ if(l>5.3){glow(-2.8,3.6,1.5+.2*Math.sin(l*6),.9);glow(.6,-3.5,.9,.8)}
+ word('Droite',-1.32,-3.2,14,s,'right');word('Gauche',1.32,-3.2,14,s,'left')}
+function lesion(T){const l=T-31,o=sm(5.6,7.2,l),k=sm(.8,5.4,l),s=fit(8.6,8.8,0,mix(-2.75,-.2,o),mix(2.3,1,o));body(k);
+ way(0,LT,.07,'#6d3437');if(l<.8)way(0,LT,.1,'#7df0ff');else way(0,L[1]-.12,.08,'#7df0ff');
+ g.save();g.globalAlpha=.94;g.fillStyle='#0b0305';g.beginPath();for(let i=0;i<=24;i++){const a=i/24*TAU,r=(.06+.36*k)*(1+.18*Math.sin(a*3+1)+.1*Math.sin(a*5));g.lineTo(.5+Math.cos(a)*r,-3.12+Math.sin(a)*r*.9)}g.fill();g.lineWidth=.03;g.strokeStyle='#ff7d70';g.stroke();g.restore();
+ glow(.5,-3.12,1.3,(1-sm(.8,1.8,l))*sm(.5,.8,l),HR);
+ if(l>1)glow(...at(((l*1.1)%1)*(L[1]-.12)),.35,.9);
+ word('Droite',-1.32,-3.2,14,s,'right');word('Gauche',1.32,-3.2,14,s,'left')}
+const LV=[['Cortex',0],['Capsule interne',L[1]],['Tronc cérébral',L[2]],['Moelle',L[5]],['Nerf',L[8]-.6],['Muscle',L[9]-.6]];
+function enq(T){const l=T-40,s=fit(11.4,8.8,-1.9,-.2);body(1);way(0,LT,.08,'#8f4a4c');
+ LV.forEach(([n,d],i)=>{const [x,y]=at(d),Y=-3.9+i*1.32,on=sm(.5+i*.55,.8+i*.55,l),hot=l>4.4?i===Math.floor((l-4.4)*5)%6&&l<7:false,X=-7.3,e=X+(g.font=`600 ${Math.max(14,.36*s)/s}px Figtree,sans-serif`,g.measureText(n).width)+.15;
+  g.globalAlpha=mix(.25,1,on);g.beginPath();g.moveTo(e,Y);g.lineTo(Math.min(e+.5,-3.4),Y);g.lineTo(x,y);g.lineWidth=.035;g.strokeStyle=hot?'#7df0ff':'#d9aca5';g.stroke();g.fillStyle=hot?'#7df0ff':'#ffeae5';disc(x,y,.12);word(n,X,Y,14,s,'left',hot?'#7df0ff':'#ffeae5');g.globalAlpha=1;if(hot)glow(x,y,1)})}
+function draw(){let T=t;if(still.matches&&playing)T=KEY[scene(t)];
+ g.setTransform(D,0,0,D,0,0);g.globalAlpha=1;const bg=g.createRadialGradient(W/2,H*.4,0,W/2,H*.4,Math.max(W,H)*.7);bg.addColorStop(0,'#2b0d14');bg.addColorStop(1,'#0b0305');g.fillStyle=bg;g.fillRect(0,0,W,H);
+ const i=scene(T);
+ if(i===0){fit(11,9.2,0,.1,mix(.85,1.03,sm(0,8,T)));brain(T,sm(.3,4.2,T))}
+ else if(i===6){fit(11,9.2,0,.1,mix(1.05,1.2,sm(48,56,T)));brain(T,1,.62)}
+ else[,axon,syn,voie,lesion,enq][i](T);
+ g.setTransform(D,0,0,D,0,0);const e=Math.min(T-S[i],i===6?9:S[i+1]-T),f=1-sm(0,.4,e);if(f>0&&!still.matches){g.fillStyle='#0b0305';g.globalAlpha=f;g.fillRect(0,0,W,H);g.globalAlpha=1}
+ const sh=g.createLinearGradient(0,H-(W<560?230:200),0,H-70);sh.addColorStop(0,'rgba(11,3,5,0)');sh.addColorStop(1,'rgba(11,3,5,.9)');g.fillStyle=sh;g.fillRect(0,0,W,H);const cp=CAPS.find(q=>t>=q[0]&&t<q[1]),el=$('cap');if(el.textContent!==(cp?cp[2]:''))el.textContent=cp?cp[2]:'';el.style.opacity=cp?Math.min(sm(0,.3,t-cp[0]),sm(0,.3,cp[1]-t)):0;
+ $('ttl').style.opacity=i===6?sm(48.5,49.3,T):0;$('ttl').style.visibility=i===6?'visible':'hidden'}
+const scene=x=>{let i=6;while(i&&x<S[i])i--;return i};
+// son synthétisé
+let A,out,dr;
+function audio(){if(A)return;const K=self.AudioContext||self.webkitAudioContext;if(!K)return;A=new K();out=A.createGain();out.connect(A.destination);dr=A.createGain();dr.gain.value=0;const lp=A.createBiquadFilter();lp.frequency.value=260;lp.connect(dr);dr.connect(out);for(const f of [55,55.4,82.5,110.3]){const o=A.createOscillator();o.type='sawtooth';o.frequency.value=f;o.connect(lp);o.start()}}
+function note(f,f2,dur,v,type='sine'){if(!A)return;const o=A.createOscillator(),a=A.createGain(),n=A.currentTime;o.type=type;o.frequency.setValueAtTime(f,n);o.frequency.exponentialRampToValueAtTime(f2,n+dur);a.gain.setValueAtTime(.0001,n);a.gain.exponentialRampToValueAtTime(v,n+.015);a.gain.exponentialRampToValueAtTime(.0001,n+dur);o.connect(a);a.connect(out);o.start();o.stop(n+dur+.05)}
+const boom=()=>{note(120,32,1.9,.6);note(82,55,1.2,.09,'sawtooth')},tick=()=>note(1500,700,.12,.1),rise=()=>note(110,880,1.9,.08,'triangle');
+const Q=[[.3,boom],[6,rise],[8.1,boom],...[...Array(9)].map((_,i)=>[9.9+i*.62,tick]),[16.1,boom],[18.5,tick],[19,tick],[19.4,tick],[19.9,tick],[21,rise],[23.1,boom],[28.4,()=>{note(440,440,1.6,.1);note(660,660,1.6,.07)}],[31.8,()=>note(90,28,2.6,.7)],...[33.6,34.8,36,37.2,38.4].map(q=>[q,()=>note(62,40,.35,.5)]),[40.1,boom],...[...Array(6)].map((_,i)=>[40.6+i*.55,tick]),[46,rise],[48.4,()=>{boom();note(220,220,4,.1,'triangle');note(330,330,4,.08,'triangle');note(440,440,4,.06,'triangle')}]];
+const setG=()=>{if(A)out.gain.value=sound?.8:0};
+function set(p){playing=p;$('play').textContent=p?'Pause':t>=END-.1?'Revoir':'Lancer';if(p){if(t>=S[6]+6)t=0;audio();setG();A?.resume();last=performance.now();requestAnimationFrame(loop)}else A?.suspend()}
+function loop(n){if(!playing)return;const p=t;t=Math.min(END,t+Math.min(.1,(n-last)/1000));last=n;for(const [q,f] of Q)if(q>p&&q<=t)f();
+ if(dr)dr.gain.setTargetAtTime(t>31.8&&t<40?.015:t>53?0:.09,A.currentTime,.4);$('seek').value=t;draw();if(t>=END){set(false);return}requestAnimationFrame(loop)}
+$('play').onclick=()=>set(!playing);c.onclick=()=>set(!playing);
+$('seek').oninput=e=>{t=+e.target.value;draw()};
+$('snd').onclick=e=>{sound=!sound;e.target.textContent=sound?'Son activé':'Son coupé';e.target.setAttribute('aria-pressed',sound);setG()};
+const lab=()=>{$('fs').textContent=document.fullscreenElement||stage.classList.contains('full')?'Réduire':'Plein écran'};
+$('fs').onclick=async()=>{if(document.fullscreenElement)await document.exitFullscreen();else if(stage.classList.contains('full'))stage.classList.remove('full');else try{await stage.requestFullscreen()}catch{stage.classList.add('full')}lab()};
+document.addEventListener('fullscreenchange',lab);
+addEventListener('keydown',e=>{if(e.key==='Escape'){stage.classList.remove('full');lab()}if(e.key===' '&&e.target===document.body){e.preventDefault();set(!playing)}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing)set(false)});
+$('list').innerHTML=[["Le saut du message","La myéline isole l'axone. Le signal se régénère seulement aux nœuds de Ranvier, d'où sa vitesse. Pense à des pierres pour traverser une rivière. Si la myéline s'abîme, comme dans la sclérose en plaques, la conduction ralentit ou se bloque.",8],["Le passage du vide","À la synapse, l'influx fait entrer du calcium, les vésicules libèrent leur neurotransmetteur, et le neurone suivant le capte. Un courrier électrique devient une lettre glissée sous la porte.",16],["Le croisement","La plupart des fibres motrices du faisceau corticospinal croisent au bas du bulbe. Au-dessus, une lésion donne un déficit du côté opposé. En dessous, dans la moelle, il est du même côté.",23],["La coupure","Ici, l'infarctus touche la capsule interne gauche. Les fibres y sont très serrées, comme des câbles dans une gaine : une petite lésion peut donner un grand déficit, à droite.",31],["L'enquête","Remonte le chemin du signal : muscle, nerf, moelle, tronc cérébral, capsule interne, cortex. Demande-toi à chaque étage si une panne ici expliquerait tous les signes.",40]].map(([h,p,s])=>`<div class="s"><div><h3>${h}</h3><p>${p}</p></div><button data-s="${s}">Revoir la scène</button></div>`).join('');
+$('list').onclick=e=>{const s=e.target.dataset.s;if(s){t=+s;stage.scrollIntoView({behavior:still.matches?'auto':'smooth'});if(!playing)set(true)}};
+const ans=(b,o,s)=>{$(b).setAttribute('aria-pressed',true);$(o).setAttribute('aria-pressed',false);$('rep').textContent=s};
+$('qg').onclick=()=>ans('qg','qd',"Oui, à gauche. Les fibres de la main croisent au bas du bulbe : une lésion au-dessus donne un déficit de l'autre côté. Le visage confirme que c'est plus haut que la moelle.");
+$('qd').onclick=()=>ans('qd','qg',"Pas cette fois : c'est à gauche. Refais le trajet du doigt depuis la main droite. Il remonte la moelle à droite, croise au bas du bulbe, et finit dans l'hémisphère gauche.");
+const ro=new ResizeObserver(()=>{W=stage.clientWidth;H=stage.clientHeight;D=Math.min(2,devicePixelRatio||1);c.width=W*D;c.height=H*D;draw()});ro.observe(stage);
+}</script></body></html>
